@@ -48,15 +48,18 @@ namespace {
         }, reinterpret_cast<LPARAM>(&state.found));
         return state.found;
     }
-    struct AdSearch { HWND main; DWORD pid; };
+    struct AdSearch { HWND main; DWORD pid; bool hidden{}; };
     BOOL CALLBACK HideOwnedAd(HWND window, LPARAM arg)
     {
         auto& search = *reinterpret_cast<AdSearch*>(arg);
         DWORD pid = 0;
         GetWindowThreadProcessId(window, &pid);
         if (pid == search.pid && GetWindow(window, GW_OWNER) == search.main &&
-            IsQt(window) && TitleIs(window, L"KakaoTalkUI") && HasAdvert(window))
+            IsQt(window) && TitleIs(window, L"KakaoTalkUI") && HasAdvert(window) &&
+            IsWindowVisible(window)) {
             ShowWindow(window, SW_HIDE);
+            search.hidden = true;
+        }
         return TRUE;
     }
     bool ApplyRuntime(HWND main)
@@ -102,7 +105,8 @@ namespace {
             return false;
         }
         int result = 0;
-        for (int i = 0; i < 20 && !result; ++i) {
+        for (int i = 0; i < 40 && result != 1 && result != 2 && result != 3; ++i) {
+            RemovePropW(main, L"KakaoTalkDelAD.Qt6.Result");
             PostMessageW(main, WM_NULL, 0, 0);
             Sleep(50);
             result = static_cast<int>(reinterpret_cast<intptr_t>(
@@ -123,8 +127,9 @@ QtKakaoTalk::Result QtKakaoTalk::HideOnce(DWORD uiPid)
     Search search{ uiPid };
     EnumWindows(FindMain, reinterpret_cast<LPARAM>(&search));
     if (search.count != 1) return search.count ? Result::Failed : Result::NotFound;
-    if (!ApplyRuntime(search.main)) return Result::Failed;
     AdSearch ads{ search.main, uiPid };
     EnumWindows(HideOwnedAd, reinterpret_cast<LPARAM>(&ads));
+    if (ads.hidden) Sleep(100); // Let Qt process the popup visibility change.
+    if (!ApplyRuntime(search.main)) return Result::Failed;
     return Result::Applied;
 }

@@ -105,7 +105,7 @@ static void Find(const Qt& qt, void* item, void* parent, void* grandparent,
         Find(qt, children.data[i], item, parent, depth + 1, seen, layout);
 }
 
-static int Apply(const Qt& qt, void* window)
+static int Apply(const Qt& qt, void* window, bool pending)
 {
     void* root = qt.content(window);
     if (!root) return 3;
@@ -129,19 +129,27 @@ static int Apply(const Qt& qt, void* window)
         ad < 0 || ad > 200 || wrapper < 0 || wrapper > 200 || line < 0 || line > 4)
         return 3;
     if (fabs(full - stack) < 0.5 && ad < 0.5 && wrapper < 0.5 && line < 0.5)
-        return 2;
-    if (fabs(full - stack - ad - line) > 4 && fabs(full - stack - wrapper - line) > 4)
+        return pending ? 1 : 2;
+    // The first write can trigger another QML layout pass. Its intermediate
+    // geometry no longer matches the original banner-plus-separator gap.
+    if (!pending && fabs(full - stack - ad - line) > 4 &&
+        fabs(full - stack - wrapper - line) > 4)
         return 3;
     bool ok = qt.Set(layout.banner, u"height", 0, false);
     ok = qt.Set(layout.wrapper, u"height", 0, false) && ok;
     ok = qt.Set(separator, u"height", 0, false) && ok;
     ok = qt.Set(separator, u"visible", 0, true) && ok;
     ok = qt.Set(layout.stack, u"height", full, false) && ok;
-    return ok && fabs(qt.height(layout.stack) - full) < 0.5 ? 1 : 3;
+    // 4 means "written, verify after the UI thread processes another event".
+    return ok ? 4 : 3;
 }
 
 extern "C" __declspec(dllexport) LRESULT CALLBACK QtRuntimeHook(int code, WPARAM wp, LPARAM lp)
 {
+    static HWND pendingWindow = nullptr;
+    // This hook runs before dispatch. Qt can restore the ad layout on a later
+    // dispatch, so require several clean observations before reporting success.
+    static int stableChecks = 0;
     if (code == HC_ACTION) {
         Qt qt;
         if (qt.Load()) {
@@ -158,10 +166,16 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK QtRuntimeHook(int code, WPARAM
                     GetWindowThreadProcessId(main, &pid);
                     int result = pid == GetCurrentProcessId() &&
                         (wcscmp(title, L"카카오톡") == 0 || wcscmp(title, L"KakaoTalk") == 0)
-                        ? Apply(qt, windows.data[i]) : 3;
+                        ? Apply(qt, windows.data[i], pendingWindow == main) : 3;
+                    if (result == 1 && ++stableChecks < 3) result = 4;
+                    else if (result != 1) stableChecks = 0;
                     SetPropW(main, L"KakaoTalkDelAD.Qt6.Result",
                              reinterpret_cast<HANDLE>(static_cast<intptr_t>(result)));
-                    RemovePropW(main, L"KakaoTalkDelAD.Qt6.Command");
+                    if (result == 4) pendingWindow = main;
+                    else {
+                        pendingWindow = nullptr;
+                        RemovePropW(main, L"KakaoTalkDelAD.Qt6.Command");
+                    }
                     break;
                 }
         }
