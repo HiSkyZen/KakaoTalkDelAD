@@ -64,9 +64,6 @@ namespace {
     }
     bool ApplyRuntime(HWND main)
     {
-#ifndef _WIN64
-        return false;
-#else
         HMODULE self = GetModuleHandleW(nullptr);
         HRSRC resource = FindResourceW(self, MAKEINTRESOURCEW(IDR_QT_HOOK), RT_RCDATA);
         if (!resource) return false;
@@ -118,7 +115,6 @@ namespace {
         FreeLibrary(dll);
         for (int i = 0; i < 20 && !DeleteFileW(modulePath); ++i) Sleep(50);
         return result == 1 || result == 2;
-#endif
     }
 }
 

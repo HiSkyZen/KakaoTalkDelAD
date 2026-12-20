@@ -78,7 +78,6 @@ CrashDump*.dmp
 Release/
 Debug/
 x64/
-x86/
 ARM/
 KakaoTalkDelAD/
 
