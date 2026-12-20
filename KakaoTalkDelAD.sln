@@ -4,6 +4,8 @@ VisualStudioVersion = 17.13.35931.197
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "KakaoTalkDelAD", "KakaoTalkDelAD.vcxproj", "{3BCE6337-2510-4342-8A5E-F3F963E0CAED}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "QtKakaoTalkHook", "QtKakaoTalkHook.vcxproj", "{8F9A16EA-7F60-411D-85C3-7E629B954A59}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -12,6 +14,12 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+                {8F9A16EA-7F60-411D-85C3-7E629B954A59}.Debug|x64.ActiveCfg = Debug|x64
+                {8F9A16EA-7F60-411D-85C3-7E629B954A59}.Debug|x64.Build.0 = Debug|x64
+                {8F9A16EA-7F60-411D-85C3-7E629B954A59}.Debug|x86.ActiveCfg = Debug|x64
+                {8F9A16EA-7F60-411D-85C3-7E629B954A59}.Release|x64.ActiveCfg = Release|x64
+                {8F9A16EA-7F60-411D-85C3-7E629B954A59}.Release|x64.Build.0 = Release|x64
+                {8F9A16EA-7F60-411D-85C3-7E629B954A59}.Release|x86.ActiveCfg = Release|x64
 		{3BCE6337-2510-4342-8A5E-F3F963E0CAED}.Debug|x64.ActiveCfg = Debug|x64
 		{3BCE6337-2510-4342-8A5E-F3F963E0CAED}.Debug|x64.Build.0 = Debug|x64
 		{3BCE6337-2510-4342-8A5E-F3F963E0CAED}.Debug|x86.ActiveCfg = Debug|Win32

@@ -11,6 +11,8 @@
 #include <thread>
 #include <vector>
 #include "Resource.h"
+#include "LegacyKakaoTalk.h"
+#include "QtKakaoTalk.h"
 
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
@@ -70,144 +72,63 @@ static const wchar_t* g_statusText[] = {
 // -----------------------------------------------------------------------------
 // 프로세스 명으로 PID 찾기
 // -----------------------------------------------------------------------------
-static DWORD FindProcessID(const std::wstring& name)
+struct KakaoProcesses {
+    std::vector<DWORD> qt;
+    std::vector<DWORD> legacy;
+};
+
+static KakaoProcesses FindProcesses()
 {
+    KakaoProcesses processes;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return 0;
+    if (snap == INVALID_HANDLE_VALUE) return processes;
 
     PROCESSENTRY32W pe{ sizeof(pe) };
     if (Process32FirstW(snap, &pe)) {
         do {
-            if (!_wcsicmp(pe.szExeFile, name.c_str())) {
-                CloseHandle(snap);
-                return pe.th32ProcessID;
-            }
+            if (!_wcsicmp(pe.szExeFile, L"KakaoTalkUI.exe"))
+                processes.qt.push_back(pe.th32ProcessID);
+            else if (!_wcsicmp(pe.szExeFile, L"KakaoTalk.exe"))
+                processes.legacy.push_back(pe.th32ProcessID);
         } while (Process32NextW(snap, &pe));
     }
     CloseHandle(snap);
-    return 0;
-}
-
-// -----------------------------------------------------------------------------
-// 광고 제거 로직
-// -----------------------------------------------------------------------------
-struct AdHiderContext {
-    std::vector<std::pair<HWND, HWND>> candidates;
-    HWND mainParent = nullptr;
-    RECT winRect = {};
-};
-
-// 자식 윈도우를 열거하면서 광고 컨트롤 탐색 / 숨김
-BOOL CALLBACK EnumChildProc(HWND hChild, LPARAM lParam) {
-    auto* ctx = reinterpret_cast<AdHiderContext*>(lParam);
-    RECT& rect = ctx->winRect;
-
-    wchar_t cls[128] = {};
-    wchar_t txt[256] = {};
-    GetClassNameW(hChild, cls, _countof(cls));
-    GetWindowTextW(hChild, txt, _countof(txt));
-    HWND parent = GetParent(hChild);
-
-    // EVA_ChildWindow 후보 수집
-    if (wcscmp(cls, L"EVA_ChildWindow") == 0) {
-        if (wcslen(txt) == 0) {
-            ctx->candidates.emplace_back(hChild, parent);
-        }
-        else if (wcsncmp(txt, L"OnlineMainView", 14) == 0) {
-            ctx->mainParent = parent;
-        }
-    }
-
-    // 구버전 배너
-    if (wcscmp(cls, L"BannerAdWnd") == 0 ||
-        wcscmp(cls, L"BannerAdContainer") == 0)
-    {
-        HWND tgt = (wcscmp(cls, L"BannerAdContainer") == 0 ? parent : hChild);
-        ShowWindow(tgt, SW_HIDE);
-        MoveWindow(tgt, 0, 0, 0, 0, TRUE);
-    }
-
-    // 락스크린 광고 영역
-    if (wcsncmp(txt, L"LockModeView", 12) == 0) {
-        int w = rect.right - rect.left;
-        int h = rect.bottom - rect.top;
-        SetWindowPos(hChild, nullptr, 0, 0, w, h, SWP_NOMOVE);
-    }
-
-    // 메인뷰 광고 영역
-    if (wcsncmp(txt, L"OnlineMainView", 14) == 0) {
-        int w = rect.right - rect.left;
-        int h = rect.bottom - rect.top - 31; // 패딩
-        if (h > 0) {
-            SetWindowPos(hChild, nullptr, 0, 0, w, h, SWP_NOMOVE);
-        }
-    }
-
-    // 팝업 광고
-    if (wcscmp(cls, L"AdFitWebView") == 0) {
-        SendMessageW(parent, WM_CLOSE, 0, 0);
-        ShowWindow(parent, SW_HIDE);
-        MoveWindow(parent, 0, 0, 0, 0, TRUE);
-        SendMessageW(hChild, WM_CLOSE, 0, 0);
-        ShowWindow(hChild, SW_HIDE);
-        MoveWindow(hChild, 0, 0, 0, 0, TRUE);
-    }
-
-    return TRUE;
-}
-
-// 광고 숨기기 로직
-void HideAdsInWindow(HWND hTopWnd) {
-    RECT rect;
-    GetWindowRect(hTopWnd, &rect);
-
-    // 컨텍스트 생성
-    AdHiderContext* ctx = new AdHiderContext();
-    ctx->winRect = rect;
-
-    // 자식 윈도우 전부 열거
-    EnumChildWindows(hTopWnd, EnumChildProc, (LPARAM)ctx);
-
-    // EVA_ChildWindow 숨김 처리 (실제 메인뷰 자식만)
-    if (ctx->mainParent && !ctx->candidates.empty()) {
-        for (auto& pr : ctx->candidates) {
-            if (pr.second == ctx->mainParent) {
-                ShowWindow(pr.first, SW_HIDE);
-                MoveWindow(pr.first, 0, 0, 0, 0, TRUE);
-                break;
-            }
-        }
-    }
-
-    delete ctx;
-}
-
-// 특정 PID에 대해 최상위 윈도우만 열거
-void DoAdRemovalOnce(DWORD pid) {
-    EnumWindows([](HWND hWnd, LPARAM lParam)->BOOL {
-        DWORD wp;
-        GetWindowThreadProcessId(hWnd, &wp);
-        if (wp == (DWORD)lParam) {
-            HideAdsInWindow(hWnd);
-        }
-        return TRUE;
-        }, (LPARAM)pid);
+    return processes;
 }
 
 // -----------------------------------------------------------------------------
 // Worker thread – 광고 제거 플로우
 // -----------------------------------------------------------------------------
-static void PostStep(int s) { PostMessageW(g_hWnd, WM_STEPCHANGE, s, 0); }
+enum class Outcome { Complete, NoProcess, NoBanner, Failed };
+static Outcome g_outcome = Outcome::Complete;
+
+static void PostStep(int s, Outcome outcome = Outcome::Complete)
+{
+    PostMessageW(g_hWnd, WM_STEPCHANGE, s, static_cast<LPARAM>(outcome));
+}
 
 static DWORD WINAPI Worker(LPVOID)
 {
     PostStep(1);
-    DWORD pid = FindProcessID(L"KakaoTalk.exe");
+    const auto processes = FindProcesses();
 
     PostStep(2);
-    if (pid) DoAdRemovalOnce(pid);
-
-    PostStep(3);
+    Outcome outcome = Outcome::NoProcess;
+    if (!processes.qt.empty()) {
+        outcome = Outcome::NoBanner;
+        for (DWORD pid : processes.qt) {
+            auto result = QtKakaoTalk::HideOnce(pid);
+            if (result == QtKakaoTalk::Result::Failed)
+                outcome = Outcome::Failed;
+            else if (result == QtKakaoTalk::Result::Applied && outcome == Outcome::NoBanner)
+                outcome = Outcome::Complete;
+        }
+    }
+    else if (!processes.legacy.empty()) {
+        for (DWORD pid : processes.legacy) LegacyKakaoTalk::HideOnce(pid);
+        outcome = Outcome::Complete;
+    }
+    PostStep(3, outcome);
     Sleep(5000);
     PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
     return 0;
@@ -278,7 +199,8 @@ static void OnPaint()
             g_tfLeft.Get(), rcText, g_brText.Get());
 
         // 체크박스
-        bool done = (g_step > i);
+        bool done = (g_step > i) && (g_outcome == Outcome::Complete ||
+            (i == 0 && g_outcome != Outcome::NoProcess));
         std::wstring box = L"("; box += (done ? L"✓" : L" "); box += L")";
         D2D1_RECT_F rcIcon = D2D1::RectF(
             szDip.width - MARGIN_DIP - 40.0f,
@@ -408,6 +330,13 @@ static LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_STEPCHANGE:
         g_step = (int)wp;
+        g_outcome = static_cast<Outcome>(lp);
+        switch (g_outcome) {
+        case Outcome::NoProcess: g_statusText[2] = L"3) 카카오톡을 실행해 주세요."; break;
+        case Outcome::NoBanner:  g_statusText[2] = L"3) 광고를 찾지 못했습니다."; break;
+        case Outcome::Failed:    g_statusText[2] = L"3) 광고 숨김에 실패했습니다."; break;
+        default: break;
+        }
         InvalidateRect(wnd, nullptr, FALSE);
         return 0;
 
@@ -503,5 +432,5 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nShow)
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-    return (int)msg.wParam;
+    return static_cast<int>(g_outcome);
 }

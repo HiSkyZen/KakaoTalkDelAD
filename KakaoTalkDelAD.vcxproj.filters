@@ -27,9 +27,21 @@
     <ClInclude Include="KakaoTalkDelAD.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
+    <ClInclude Include="QtKakaoTalk.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="LegacyKakaoTalk.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="KakaoTalkDelAD.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
+    <ClCompile Include="QtKakaoTalk.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
+    <ClCompile Include="LegacyKakaoTalk.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
   </ItemGroup>

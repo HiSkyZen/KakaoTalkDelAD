@@ -117,6 +117,9 @@
       </AdditionalManifestFiles>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
+    <ResourceCompile>
+      <PreprocessorDefinitions>QT_HOOK_X64;QT_HOOK_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -141,15 +144,22 @@
       </AdditionalManifestFiles>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
+    <ResourceCompile>
+      <PreprocessorDefinitions>QT_HOOK_X64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="KakaoTalkDelAD.h" />
+    <ClInclude Include="LegacyKakaoTalk.h" />
+    <ClInclude Include="QtKakaoTalk.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="KakaoTalkDelAD.cpp" />
+    <ClCompile Include="LegacyKakaoTalk.cpp" />
+    <ClCompile Include="QtKakaoTalk.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="KakaoTalkDelAD.rc" />
@@ -158,6 +168,12 @@
     <Image Include="KTDelAD.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <ProjectReference Include="QtKakaoTalkHook.vcxproj">
+      <Project>{8F9A16EA-7F60-411D-85C3-7E629B954A59}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>
