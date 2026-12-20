@@ -32,6 +32,7 @@ constexpr DWORD WIN_STYLE = WS_OVERLAPPEDWINDOW & ~(WS_THICKFRAME | WS_MAXIMIZEB
 static float g_dpi = 96.0f;
 static float g_scalePxToDip = 1.0f;
 static float g_scaleDipToPx = 1.0f;
+static bool g_micaEnabled = false;
 
 static void UpdateDpi(float dpi)
 {
@@ -179,8 +180,10 @@ static void OnPaint()
     EnsureRenderTarget();
 
     g_rt->BeginDraw();
-    //g_rt->Clear(D2D1::ColorF(D2D1::ColorF::White));
-    ClearWithSysControlColor(g_rt.Get());
+    if (g_micaEnabled)
+        g_rt->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+    else
+        ClearWithSysControlColor(g_rt.Get());
 
     // 전체 크기 (DIP)
     D2D1_SIZE_F szDip = {
@@ -271,6 +274,14 @@ static LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
         // rounded corners (Win11)
         const DWORD pref = 2; // DWM_WINDOW_CORNER_PREFERENCE_ROUND
         DwmSetWindowAttribute(wnd, 33, &pref, sizeof(pref));
+
+        // Windows 11 22H2+: draw Mica behind the entire window. Older Windows
+        // rejects the attribute and keeps the existing solid client background.
+        const DWORD mica = 2; // DWMSBT_MAINWINDOW
+        if (SUCCEEDED(DwmSetWindowAttribute(wnd, 38, &mica, sizeof(mica)))) {
+            const MARGINS margins{ -1, -1, -1, -1 };
+            g_micaEnabled = SUCCEEDED(DwmExtendFrameIntoClientArea(wnd, &margins));
+        }
 
         // ensure non-client area also scales with the window DPI
         EnableNonClientDpiScaling(wnd);
