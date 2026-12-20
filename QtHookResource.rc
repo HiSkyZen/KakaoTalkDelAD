@@ -1,0 +1,7 @@
+#include "Resource.h"
+
+#ifdef QT_HOOK_DEBUG
+IDR_QT_HOOK RCDATA "x64\\Debug\\QtKakaoTalkHook\\QtKakaoTalkHook.dll"
+#else
+IDR_QT_HOOK RCDATA "x64\\Release\\QtKakaoTalkHook\\QtKakaoTalkHook.dll"
+#endif

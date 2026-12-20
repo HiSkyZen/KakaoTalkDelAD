@@ -61,9 +61,6 @@
       </AdditionalManifestFiles>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
-    <ResourceCompile>
-      <PreprocessorDefinitions>QT_HOOK_X64;QT_HOOK_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -88,9 +85,6 @@
       </AdditionalManifestFiles>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
-    <ResourceCompile>
-      <PreprocessorDefinitions>QT_HOOK_X64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
@@ -107,6 +101,9 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="KakaoTalkDelAD.rc" />
+    <ResourceCompile Include="QtHookResource.rc">
+      <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">QT_HOOK_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
     <Image Include="KTDelAD.ico" />
